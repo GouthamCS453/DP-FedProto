@@ -180,14 +180,6 @@ This project demonstrates:
 - Zhu, L., et al. (2019). "Deep Leakage from Gradients"
 - Prototype-based federated learning research
 
-## License
 
-[Specify your license here]
-
-## Authors
-
-[Your name/team]
-
-## Contact
 
 For questions or issues, please open an issue in the repository or contact the project maintainers.
