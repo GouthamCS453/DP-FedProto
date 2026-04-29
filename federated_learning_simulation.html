@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Federated Learning Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #05080f;
+    --surface: #0d1117;
+    --surface2: #141b25;
+    --border: #1e2d40;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  /* Header */
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(13,17,23,0.8);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 16px; }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .badge {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+
+  .header-right { display: flex; align-items: center; gap: 12px; }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 2s infinite;
+  }
+
+  .status-dot.idle { background: var(--muted); box-shadow: none; animation: none; }
+  .status-dot.running { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status-text { font-size: 12px; color: var(--muted); }
+
+  /* Main layout */
+  .main { display: grid; grid-template-columns: 320px 1fr; gap: 0; height: calc(100vh - 65px); }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Config panel */
+  .config-panel { display: flex; flex-direction: column; gap: 14px; }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+  .form-group label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .form-group input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .form-group input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: var(--glow);
+    cursor: pointer;
+  }
+
+  .value-display {
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .form-row { display: flex; align-items: center; justify-content: space-between; }
+
+  /* Select */
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  select:focus { border-color: var(--accent); }
+
+  /* Buttons */
+  .btn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    width: 100%;
+    font-size: 13px;
+    padding: 12px;
+  }
+
+  .btn-primary:hover { background: #33dcff; box-shadow: var(--glow); transform: translateY(-1px); }
+  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    width: 100%;
+  }
+
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.1);
+    color: var(--danger);
+    border: 1px solid rgba(239,68,68,0.3);
+    width: 100%;
+  }
+
+  .btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+  /* Speed control */
+  .speed-btns { display: flex; gap: 6px; }
+  .speed-btn {
+    flex: 1;
+    padding: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .speed-btn.active { background: rgba(0,212,255,0.1); border-color: var(--accent); color: var(--accent); }
+
+  /* Metrics sidebar */
+  .metric-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .metric-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .metric-label { font-size: 11px; color: var(--muted); }
+  .metric-value { font-size: 18px; font-weight: 700; font-family: 'Syne', sans-serif; }
+  .metric-value.accent { color: var(--accent); }
+  .metric-value.green { color: var(--accent3); }
+  .metric-value.warn { color: var(--warn); }
+
+  /* Content area */
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Visualization area */
+  .viz-area {
+    flex: 1;
+    padding: 24px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  /* Round progress */
+  .round-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .round-pill {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .progress-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 3px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 10px rgba(0,212,255,0.5);
+  }
+
+  .phase-label {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* Federation diagram */
+  .federation-scene {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 320px;
+  }
+
+  .server-node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .server-node.center {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .node-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
+    border: 2px solid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    position: relative;
+    transition: all 0.3s;
+  }
+
+  .node-icon.server-icon {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,212,255,0.2);
+  }
+
+  .node-icon.client-icon {
+    border-color: var(--accent2);
+    background: rgba(124,58,237,0.08);
+    color: var(--accent2);
+    width: 58px;
+    height: 58px;
+    font-size: 22px;
+    border-radius: 12px;
+  }
+
+  .node-icon.active-client { border-color: var(--warn); background: rgba(245,158,11,0.15); box-shadow: 0 0 20px rgba(245,158,11,0.3); }
+  .node-icon.sending { border-color: var(--accent3); background: rgba(16,185,129,0.15); box-shadow: 0 0 20px rgba(16,185,129,0.3); }
+
+  .node-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .node-sublabel {
+    font-size: 10px;
+    color: var(--muted);
+    opacity: 0.6;
+    text-align: center;
+  }
+
+  /* Clients positioned around server */
+  .clients-ring { position: relative; width: 520px; height: 320px; }
+
+  /* SVG connections */
+  .connections-svg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .data-packet {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Log area */
+  .log-panel {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 16px 24px;
+    height: 220px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .log-panel::-webkit-scrollbar { width: 4px; }
+  .log-panel::-webkit-scrollbar-track { background: transparent; }
+  .log-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-entry {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .log-time { color: var(--muted); font-size: 10px; min-width: 50px; }
+  .log-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    min-width: 60px;
+    text-align: center;
+  }
+
+  .tag-server { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .tag-client0 { background: rgba(239,68,68,0.15); color: #f87171; }
+  .tag-client1 { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .tag-client2 { background: rgba(16,185,129,0.15); color: #34d399; }
+  .tag-agg { background: rgba(124,58,237,0.15); color: #a78bfa; }
+  .tag-eval { background: rgba(236,72,153,0.15); color: #f472b6; }
+
+  .log-msg { color: var(--text); flex: 1; }
+  .log-msg strong { color: var(--accent3); }
+
+  /* Charts */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 0 24px;
+    padding-bottom: 16px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .chart-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .chart-canvas-wrap { position: relative; height: 140px; }
+
+  canvas { border-radius: 4px; }
+
+  /* Prediction panel */
+  .predict-panel {
+    padding: 0 24px 20px;
+  }
+
+  .predict-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+
+  .predict-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .predict-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .predict-grid {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .digit-canvas-wrap {
+    position: relative;
+  }
+
+  canvas#digitCanvas {
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: crosshair;
+    background: #000;
+    touch-action: none;
+  }
+
+  canvas#digitCanvas:hover { border-color: var(--accent); }
+
+  .predict-controls { display: flex; flex-direction: column; gap: 12px; }
+
+  .prob-bars { display: flex; flex-direction: column; gap: 4px; }
+
+  .prob-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .prob-label { color: var(--muted); width: 14px; text-align: right; }
+
+  .prob-bar-wrap {
+    flex: 1;
+    height: 12px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    background: var(--accent2);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+    min-width: 2px;
+  }
+
+  .prob-bar-fill.top-pred { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+  .prob-value { color: var(--accent); font-size: 10px; width: 36px; text-align: right; }
+
+  .predict-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .result-digit {
+    font-family: 'Syne', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .result-info { display: flex; flex-direction: column; gap: 2px; }
+  .result-label { font-size: 10px; color: var(--muted); }
+  .result-conf { font-size: 13px; font-weight: 600; color: var(--accent3); }
+
+  .draw-hint { font-size: 10px; color: var(--muted); text-align: center; }
+
+  /* Aggregation animation */
+  .agg-particles {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: var(--text);
+    pointer-events: none;
+    z-index: 1000;
+    display: none;
+  }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    padding: 12px 24px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    padding: 8px 16px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Client detail panel */
+  .client-details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    padding: 20px 24px;
+  }
+
+  .client-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    transition: border-color 0.3s;
+  }
+
+  .client-card.active-card { border-color: var(--warn); }
+  .client-card.done-card { border-color: var(--accent3); }
+
+  .client-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .client-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .client-dot.active { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .client-dot.done { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+  .client-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .client-stats { display: flex; flex-direction: column; gap: 8px; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+  }
+
+  .stat-row-label { color: var(--muted); }
+  .stat-row-val { font-weight: 600; }
+  .stat-row-val.accent { color: var(--accent); }
+  .stat-row-val.green { color: var(--accent3); }
+
+  .mini-bar-wrap { flex: 1; height: 4px; background: var(--surface2); border-radius: 2px; margin: 0 8px; }
+  .mini-bar-fill { height: 100%; background: var(--accent2); border-radius: 2px; transition: width 0.5s ease; }
+
+  .loss-sparkline { height: 40px; margin-top: 8px; }
+
+  /* Prototype viz */
+  .proto-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 8px;
+    padding: 20px 24px;
+  }
+
+  .proto-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .proto-cell canvas {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  .proto-label { font-size: 10px; color: var(--muted); }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="header-left">
+      <div class="logo">Fed<span>Sim</span></div>
+      <div class="badge">MNIST · PROTOTYPE ALIGNMENT</div>
+    </div>
+    <div class="header-right">
+      <div class="status-dot idle" id="statusDot"></div>
+      <span class="status-text" id="statusText">IDLE</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <div class="section-title">Training Config</div>
+        <div class="config-panel">
+          <div class="form-group">
+            <div class="form-row">
+              <label>Number of Rounds</label>
+              <span class="value-display" id="roundsVal">10</span>
+            </div>
+            <input type="range" id="roundsSlider" min="2" max="20" value="10"
+              oninput="document.getElementById('roundsVal').textContent=this.value">
+          </div>
+          <div class="form-group">
+            <div class="form-row">
+              <label>Clients per Round</label>
+              <span class="value-display" id="clientsVal">3</span>
+            </div>
+            <input type="range" id="clientsSlider" min="2" max="5" value="3"
+              oninput="document.getElementById('clientsVal').textContent=this.value">
+          </div>
+          <div class="form-group">
+            <div class="form-row">
+              <label>Local Epochs</label>
+              <span class="value-display" id="epochsVal">5</span>
+            </div>
+            <input type="range" id="epochsSlider" min="1" max="10" value="5"
+              oninput="document.getElementById('epochsVal').textContent=this.value">
+          </div>
+          <div class="form-group">
+            <div class="form-row">
+              <label>Proto Loss Weight (λ)</label>
+              <span class="value-display" id="lambdaVal">0.10</span>
+            </div>
+            <input type="range" id="lambdaSlider" min="0" max="50" value="10"
+              oninput="document.getElementById('lambdaVal').textContent=(this.value/100).toFixed(2)">
+          </div>
+          <div class="form-group">
+            <label>Data Distribution</label>
+            <select id="distSelect">
+              <option value="iid">IID (Uniform)</option>
+              <option value="noniid">Non-IID (Skewed)</option>
+              <option value="extreme">Extreme Non-IID</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Simulation Speed</div>
+        <div class="speed-btns">
+          <button class="speed-btn" onclick="setSpeed(500)">0.5×</button>
+          <button class="speed-btn active" onclick="setSpeed(250)">1×</button>
+          <button class="speed-btn" onclick="setSpeed(100)">2×</button>
+          <button class="speed-btn" onclick="setSpeed(30)">4×</button>
+          <button class="speed-btn" onclick="setSpeed(0)">MAX</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-primary" id="startBtn" onclick="startSimulation()">▶ Run Simulation</button>
+        <button class="btn btn-secondary" id="pauseBtn" onclick="togglePause()" disabled>⏸ Pause</button>
+        <button class="btn btn-danger" onclick="resetSimulation()">↺ Reset</button>
+      </div>
+
+      <div>
+        <div class="section-title">Global Metrics</div>
+        <div class="metric-list">
+          <div class="metric-item">
+            <div>
+              <div class="metric-label">Current Round</div>
+              <div class="metric-value accent" id="metricRound">—</div>
+            </div>
+            <span style="font-size:20px;color:var(--muted)">⟳</span>
+          </div>
+          <div class="metric-item">
+            <div>
+              <div class="metric-label">Global Accuracy</div>
+              <div class="metric-value green" id="metricAcc">—</div>
+            </div>
+            <span style="font-size:20px;color:var(--muted)">🎯</span>
+          </div>
+          <div class="metric-item">
+            <div>
+              <div class="metric-label">Avg Client Loss</div>
+              <div class="metric-value warn" id="metricLoss">—</div>
+            </div>
+            <span style="font-size:20px;color:var(--muted)">📉</span>
+          </div>
+          <div class="metric-item">
+            <div>
+              <div class="metric-label">Proto Alignment</div>
+              <div class="metric-value accent" id="metricProto">—</div>
+            </div>
+            <span style="font-size:20px;color:var(--muted)">🧭</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="content">
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="showTab('viz')">Federation View</button>
+        <button class="tab-btn" onclick="showTab('clients')">Client Details</button>
+        <button class="tab-btn" onclick="showTab('predict')">Prediction Demo</button>
+      </div>
+
+      <!-- Tab: Federation View -->
+      <div id="tab-viz" class="tab-content active">
+        <div class="viz-area" style="padding-bottom:0;">
+          <!-- Round progress bar -->
+          <div class="round-header">
+            <div class="round-pill" id="roundLabel">SETUP</div>
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-fill" id="roundProgress" style="width:0%"></div>
+            </div>
+            <div class="phase-label" id="phaseLabel">Configure and press Run</div>
+          </div>
+
+          <!-- Federation scene -->
+          <div class="federation-scene">
+            <div class="clients-ring" id="clientsRing">
+              <svg class="connections-svg" id="connectionsSvg"></svg>
+              <!-- Server node in center -->
+              <div class="server-node center" id="serverNode">
+                <div class="node-icon server-icon" id="serverIcon">🖥</div>
+                <div class="node-label">GLOBAL SERVER</div>
+                <div class="node-sublabel" id="serverSub">Waiting...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts row -->
+          <div class="charts-row">
+            <div class="chart-card">
+              <div class="chart-title">Accuracy Over Rounds</div>
+              <div class="chart-canvas-wrap">
+                <canvas id="accChart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title">Loss Convergence</div>
+              <div class="chart-canvas-wrap">
+                <canvas id="lossChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Log -->
+        <div class="log-panel" id="logPanel">
+          <div class="log-entry">
+            <span class="log-time">00:00</span>
+            <span class="log-tag tag-server">SYSTEM</span>
+            <span class="log-msg">Federated Learning Simulator ready. Configure parameters and press Run.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Client Details -->
+      <div id="tab-clients" class="tab-content">
+        <div class="client-details-grid" id="clientDetailsGrid">
+          <!-- populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Tab: Prediction Demo -->
+      <div id="tab-predict" class="tab-content">
+        <div class="predict-panel" style="padding-top:20px;">
+          <div class="predict-card">
+            <div class="predict-header">
+              <div class="predict-title">Draw a Digit — Client Prediction</div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <label style="font-size:11px;color:var(--muted);">Client:</label>
+                <select id="predictClient" style="width:120px;" onchange="runPrediction()">
+                  <option value="global">Global Model</option>
+                </select>
+              </div>
+            </div>
+            <div class="predict-grid">
+              <div class="digit-canvas-wrap">
+                <canvas id="digitCanvas" width="96" height="96"></canvas>
+                <div class="draw-hint" style="margin-top:6px;">Draw here</div>
+                <button class="btn btn-secondary" style="margin-top:6px;font-size:10px;padding:5px;" onclick="clearCanvas()">Clear</button>
+              </div>
+              <div class="predict-controls">
+                <div class="prob-bars" id="probBars">
+                  <!-- 10 bars 0-9 -->
+                </div>
+                <div class="predict-result">
+                  <div class="result-digit" id="resultDigit">?</div>
+                  <div class="result-info">
+                    <div class="result-label">PREDICTED DIGIT</div>
+                    <div class="result-conf" id="resultConf">Draw a digit to predict</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sample predictions from test set -->
+          <div class="predict-card" style="margin-top:16px;">
+            <div class="predict-header">
+              <div class="predict-title">Sample Test Predictions (Simulated)</div>
+              <button class="btn btn-secondary" style="width:auto;padding:6px 14px;font-size:11px;" onclick="refreshSamples()">Refresh Samples</button>
+            </div>
+            <div id="sampleGrid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:10px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ============================================================
+//  SIMULATION ENGINE
+// ============================================================
+
+const COLORS = {
+  clients: ['#f87171','#fbbf24','#34d399','#60a5fa','#c084fc'],
+  clientDark: ['rgba(239,68,68,0.2)','rgba(245,158,11,0.2)','rgba(16,185,129,0.2)','rgba(96,165,250,0.2)','rgba(192,132,252,0.2)']
+};
+
+let simState = {
+  running: false,
+  paused: false,
+  round: 0,
+  totalRounds: 10,
+  numClients: 3,
+  localEpochs: 5,
+  lambdaProto: 0.1,
+  speed: 250,
+  phase: 'idle', // idle | training | aggregating | evaluating
+  globalModel: null,
+  globalPrototypes: null,
+  clients: [],
+  accHistory: [],
+  lossHistory: [],
+  startTime: null
+};
+
+let simTimer = null;
+let startTs = null;
+
+// Simulated "neural network" state (no actual training — realistic simulation)
+function initModels() {
+  const n = simState.numClients;
+  simState.clients = [];
+  for (let i = 0; i < n; i++) {
+    simState.clients.push({
+      id: i,
+      dataSize: Math.floor(20000/n) + Math.round((Math.random()-0.5)*2000),
+      loss: 2.3 + Math.random()*0.3,
+      lossHistory: [],
+      localAcc: 0.1,
+      protoAlignment: 0,
+      weights: Array(10).fill(0).map(() => Math.random()),
+      status: 'idle', // idle | training | sending
+      epochs: 0,
+      distribution: generateDistribution(i, n)
+    });
+  }
+  simState.globalModel = { weights: Array(10).fill(0).map(() => Math.random()) };
+  simState.globalPrototypes = null;
+  simState.accHistory = [];
+  simState.lossHistory = [];
+  simState.round = 0;
+}
+
+function generateDistribution(clientId, numClients) {
+  const dist = document.getElementById('distSelect').value;
+  const d = new Array(10).fill(0);
+  if (dist === 'iid') {
+    for (let i = 0; i < 10; i++) d[i] = 0.1;
+  } else if (dist === 'noniid') {
+    // Each client gets 3-4 dominant classes
+    const dominant = [];
+    for (let i = 0; i < 3; i++) dominant.push((clientId*3 + i) % 10);
+    for (let i = 0; i < 10; i++) {
+      d[i] = dominant.includes(i) ? 0.25 : 0.02;
+    }
+    const s = d.reduce((a,b)=>a+b);
+    for (let i=0;i<10;i++) d[i] /= s;
+  } else {
+    // Each client gets 2 classes mainly
+    const main = [(clientId*2)%10, (clientId*2+1)%10];
+    for (let i = 0; i < 10; i++) d[i] = main.includes(i) ? 0.48 : 0.004/(10-2);
+  }
+  return d;
+}
+
+// ============================================================
+//  SIMULATION FLOW
+// ============================================================
+
+async function startSimulation() {
+  if (simState.running) return;
+
+  simState.totalRounds = parseInt(document.getElementById('roundsSlider').value);
+  simState.numClients = parseInt(document.getElementById('clientsSlider').value);
+  simState.localEpochs = parseInt(document.getElementById('epochsSlider').value);
+  simState.lambdaProto = parseFloat(document.getElementById('lambdaVal').textContent);
+
+  initModels();
+  buildClientNodes();
+  buildClientDetailsGrid();
+  buildProbBars();
+  updatePredictClientSelect();
+
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('pauseBtn').disabled = false;
+  simState.running = true;
+  simState.paused = false;
+  startTs = Date.now();
+
+  setStatus('running', 'RUNNING');
+  log('SYSTEM', 'server', `Simulation started: ${simState.numClients} clients, ${simState.totalRounds} rounds`);
+  log(`Data distribution: ${document.getElementById('distSelect').value.toUpperCase()}`, 'server');
+
+  await runFedLoop();
+}
+
+async function runFedLoop() {
+  for (let r = 1; r <= simState.totalRounds; r++) {
+    if (!simState.running) break;
+    simState.round = r;
+
+    updateMetric('metricRound', `${r} / ${simState.totalRounds}`);
+    setProgress((r-1)/simState.totalRounds * 100);
+    document.getElementById('roundLabel').textContent = `ROUND ${r}`;
+
+    log(`${'—'.repeat(40)}`, 'server');
+    log(`Round ${r} / ${simState.totalRounds} started`, 'server');
+
+    // PHASE 1: Broadcast global model
+    document.getElementById('phaseLabel').textContent = 'Broadcasting global model...';
+    setServerState('broadcasting');
+    await animateBroadcast();
+    await delay(simState.speed);
+
+    // PHASE 2: Client local training
+    document.getElementById('phaseLabel').textContent = 'Clients training locally...';
+    for (let c = 0; c < simState.numClients; c++) {
+      if (!simState.running) return;
+      while (simState.paused) await delay(100);
+
+      const client = simState.clients[c];
+      client.status = 'training';
+      setClientState(c, 'training');
+      log(`Training started (${client.dataSize} samples, ${simState.localEpochs} epochs)`, `client${c}`, c);
+
+      // Simulate training steps
+      for (let e = 0; e < simState.localEpochs; e++) {
+        if (!simState.running) return;
+        while (simState.paused) await delay(100);
+
+        // Loss decreases each epoch
+        const protoEffect = simState.globalPrototypes ? simState.lambdaProto * 0.3 : 0;
+        client.loss = Math.max(0.05, client.loss * (0.88 - protoEffect + Math.random()*0.04));
+        client.epochs++;
+        client.lossHistory.push(client.loss);
+
+        updateClientCard(c);
+        await delay(simState.speed * 0.3);
+      }
+
+      // Compute proto alignment
+      client.protoAlignment = simState.globalPrototypes ? Math.min(0.99, 0.6 + r * 0.03 + Math.random()*0.05) : 0;
+      client.localAcc = Math.min(0.98, 0.5 + r*0.04 + Math.random()*0.03);
+
+      client.status = 'sending';
+      setClientState(c, 'sending');
+      log(`Training complete — loss: ${client.loss.toFixed(4)}, acc: ${(client.localAcc*100).toFixed(1)}%`, `client${c}`, c);
+
+      await animateUpload(c);
+      client.status = 'done';
+      setClientState(c, 'done');
+      updateClientCard(c);
+      await delay(simState.speed * 0.5);
+    }
+
+    // PHASE 3: Aggregation
+    if (!simState.running) return;
+    document.getElementById('phaseLabel').textContent = 'Aggregating prototypes (FedAvg)...';
+    setServerState('aggregating');
+    log(`Aggregating prototypes from ${simState.numClients} clients (FedAvg)`, 'agg');
+    await animateAggregation();
+
+    // Update global prototypes
+    simState.globalPrototypes = true;
+    const avgLoss = simState.clients.reduce((a,c)=>a+c.loss, 0) / simState.numClients;
+
+    // PHASE 4: Evaluation
+    if (!simState.running) return;
+    document.getElementById('phaseLabel').textContent = 'Evaluating global model...';
+    setServerState('evaluating');
+    log(`Evaluating on held-out test data...`, 'eval');
+    await delay(simState.speed * 1.5);
+
+    // Simulated accuracy (improving per round, asymptotic near 92%)
+    const globalAcc = Math.min(0.935, 0.45 + r * (0.038 - r*0.001) + (Math.random()-0.5)*0.01);
+    simState.accHistory.push(globalAcc);
+    simState.lossHistory.push(avgLoss);
+
+    updateMetric('metricAcc', `${(globalAcc*100).toFixed(1)}%`);
+    updateMetric('metricLoss', avgLoss.toFixed(4));
+    updateMetric('metricProto', simState.globalPrototypes ? `${(simState.clients.reduce((a,c)=>a+c.protoAlignment,0)/simState.numClients*100).toFixed(0)}%` : '—');
+
+    log(`Round ${r} complete — global acc: ${(globalAcc*100).toFixed(2)}%, avg loss: ${avgLoss.toFixed(4)}`, 'eval');
+
+    drawCharts();
+    refreshSamples();
+
+    // Reset client states for next round
+    simState.clients.forEach(c => { c.status = 'idle'; });
+    renderClientNodes();
+    setServerState('idle');
+
+    setProgress(r/simState.totalRounds * 100);
+    await delay(simState.speed * 0.8);
+  }
+
+  // Done
+  if (simState.running) {
+    simState.running = false;
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('pauseBtn').disabled = true;
+    setStatus('done', 'DONE');
+    document.getElementById('phaseLabel').textContent = 'Training complete!';
+    document.getElementById('roundLabel').textContent = 'COMPLETE';
+    log(`${'═'.repeat(40)}`, 'server');
+    log(`Training complete! Final accuracy: ${(simState.accHistory[simState.accHistory.length-1]*100).toFixed(2)}%`, 'server');
+    log(`Prototype alignment achieved — federated model ready for inference`, 'server');
+  }
+}
+
+function togglePause() {
+  simState.paused = !simState.paused;
+  document.getElementById('pauseBtn').textContent = simState.paused ? '▶ Resume' : '⏸ Pause';
+  if (simState.paused) setStatus('idle', 'PAUSED');
+  else setStatus('running', 'RUNNING');
+}
+
+function resetSimulation() {
+  simState.running = false;
+  simState.paused = false;
+  simState.round = 0;
+  simState.phase = 'idle';
+  simState.accHistory = [];
+  simState.lossHistory = [];
+
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('pauseBtn').disabled = true;
+  document.getElementById('pauseBtn').textContent = '⏸ Pause';
+  document.getElementById('roundLabel').textContent = 'SETUP';
+  document.getElementById('roundProgress').style.width = '0%';
+  document.getElementById('phaseLabel').textContent = 'Configure and press Run';
+  document.getElementById('serverSub').textContent = 'Waiting...';
+
+  updateMetric('metricRound', '—');
+  updateMetric('metricAcc', '—');
+  updateMetric('metricLoss', '—');
+  updateMetric('metricProto', '—');
+
+  setStatus('idle', 'IDLE');
+  document.getElementById('logPanel').innerHTML = `
+    <div class="log-entry">
+      <span class="log-time">00:00</span>
+      <span class="log-tag tag-server">SYSTEM</span>
+      <span class="log-msg">Simulation reset. Configure parameters and press Run.</span>
+    </div>`;
+
+  // Clear client ring
+  document.getElementById('clientsRing').innerHTML = `<svg class="connections-svg" id="connectionsSvg"></svg>
+    <div class="server-node center" id="serverNode">
+      <div class="node-icon server-icon" id="serverIcon">🖥</div>
+      <div class="node-label">GLOBAL SERVER</div>
+      <div class="node-sublabel" id="serverSub">Waiting...</div>
+    </div>`;
+
+  document.getElementById('clientDetailsGrid').innerHTML = '';
+
+  drawCharts();
+  clearCanvas();
+  document.getElementById('resultDigit').textContent = '?';
+  document.getElementById('resultConf').textContent = 'Draw a digit to predict';
+  document.getElementById('sampleGrid').innerHTML = '';
+}
+
+function setSpeed(ms) {
+  simState.speed = ms;
+  document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+  const speeds = [500,250,100,30,0];
+  speeds.forEach((s,i) => {
+    if (s === ms) document.querySelectorAll('.speed-btn')[i].classList.add('active');
+  });
+}
+
+function delay(ms) {
+  if (ms === 0) return Promise.resolve();
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ============================================================
+//  UI / VISUALIZATION
+// ============================================================
+
+function buildClientNodes() {
+  const ring = document.getElementById('clientsRing');
+  // Remove old client nodes (keep svg and server)
+  ring.querySelectorAll('.client-wrapper').forEach(e => e.remove());
+
+  const n = simState.numClients;
+  // Place clients in a semicircle
+  const positions = getClientPositions(n);
+
+  positions.forEach((pos, i) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'server-node client-wrapper';
+    wrapper.id = `client-node-${i}`;
+    wrapper.style.cssText = `position:absolute; left:${pos.x}px; top:${pos.y}px; transform:translate(-50%,-50%);`;
+    wrapper.innerHTML = `
+      <div class="node-icon client-icon" id="client-icon-${i}" style="border-color:${COLORS.clients[i]};background:${COLORS.clientDark[i]};color:${COLORS.clients[i]}">💻</div>
+      <div class="node-label" style="color:${COLORS.clients[i]}">CLIENT ${i}</div>
+      <div class="node-sublabel" id="client-sub-${i}">Waiting</div>`;
+    ring.appendChild(wrapper);
+  });
+
+  drawConnections();
+}
+
+function getClientPositions(n) {
+  const cx = 260, cy = 160;
+  const rx = 200, ry = 120;
+  const positions = [];
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * 2 * Math.PI - Math.PI/2;
+    positions.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
+  }
+  return positions;
+}
+
+function drawConnections() {
+  const svg = document.getElementById('connectionsSvg');
+  svg.innerHTML = '';
+  const n = simState.numClients;
+  const positions = getClientPositions(n);
+  const cx = 260, cy = 160;
+
+  positions.forEach((pos, i) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+    line.setAttribute('x2', pos.x); line.setAttribute('y2', pos.y);
+    line.setAttribute('stroke', COLORS.clients[i]);
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('stroke-dasharray', '6,4');
+    line.setAttribute('opacity', '0.3');
+    line.id = `conn-${i}`;
+    svg.appendChild(line);
+  });
+}
+
+function setClientState(idx, state) {
+  const icon = document.getElementById(`client-icon-${idx}`);
+  const sub = document.getElementById(`client-sub-${idx}`);
+  if (!icon) return;
+  icon.className = 'node-icon client-icon';
+  if (state === 'training') {
+    icon.className += ' active-client';
+    if (sub) sub.textContent = 'Training...';
+    const conn = document.getElementById(`conn-${idx}`);
+    if (conn) { conn.setAttribute('stroke', '#f59e0b'); conn.setAttribute('opacity','0.7'); conn.setAttribute('stroke-dasharray','4,3'); }
+  } else if (state === 'sending') {
+    icon.className += ' sending';
+    if (sub) sub.textContent = 'Uploading proto...';
+    const conn = document.getElementById(`conn-${idx}`);
+    if (conn) { conn.setAttribute('stroke','#10b981'); conn.setAttribute('opacity','1'); conn.setAttribute('stroke-dasharray','none'); }
+  } else if (state === 'done') {
+    icon.style.borderColor = '#10b981';
+    icon.style.color = '#10b981';
+    if (sub) sub.textContent = '✓ Done';
+  } else {
+    icon.style.borderColor = COLORS.clients[idx];
+    icon.style.color = COLORS.clients[idx];
+    if (sub) sub.textContent = 'Waiting';
+    const conn = document.getElementById(`conn-${idx}`);
+    if (conn) { conn.setAttribute('stroke',COLORS.clients[idx]); conn.setAttribute('opacity','0.3'); conn.setAttribute('stroke-dasharray','6,4'); }
+  }
+}
+
+function renderClientNodes() {
+  simState.clients.forEach((c,i) => setClientState(i, c.status));
+}
+
+function setServerState(state) {
+  const icon = document.getElementById('serverIcon');
+  const sub = document.getElementById('serverSub');
+  if (state === 'broadcasting') {
+    icon.style.borderColor = '#f59e0b';
+    icon.style.color = '#f59e0b';
+    icon.style.boxShadow = '0 0 20px rgba(245,158,11,0.4)';
+    if (sub) sub.textContent = 'Broadcasting model';
+  } else if (state === 'aggregating') {
+    icon.style.borderColor = '#7c3aed';
+    icon.style.color = '#7c3aed';
+    icon.style.boxShadow = '0 0 20px rgba(124,58,237,0.5)';
+    if (sub) sub.textContent = 'Aggregating (FedAvg)';
+  } else if (state === 'evaluating') {
+    icon.style.borderColor = '#ec4899';
+    icon.style.color = '#ec4899';
+    icon.style.boxShadow = '0 0 20px rgba(236,72,153,0.4)';
+    if (sub) sub.textContent = 'Evaluating...';
+  } else {
+    icon.style.borderColor = '#00d4ff';
+    icon.style.color = '#00d4ff';
+    icon.style.boxShadow = '0 0 20px rgba(0,212,255,0.2)';
+    if (sub) sub.textContent = 'Idle';
+  }
+}
+
+async function animateBroadcast() {
+  const n = simState.numClients;
+  const positions = getClientPositions(n);
+  const cx = 260, cy = 160;
+  const ring = document.getElementById('clientsRing');
+
+  const promises = positions.map((pos, i) => {
+    return new Promise(resolve => {
+      const p = document.createElement('div');
+      p.className = 'data-packet';
+      p.style.cssText = `background:${COLORS.clients[i]};box-shadow:0 0 6px ${COLORS.clients[i]};left:${cx}px;top:${cy}px;`;
+      ring.appendChild(p);
+      const dur = 400 + i * 80;
+      let t = 0;
+      const step = () => {
+        t += 16/dur;
+        if (t >= 1) { p.remove(); resolve(); return; }
+        const x = cx + (pos.x - cx) * t;
+        const y = cy + (pos.y - cy) * t;
+        p.style.left = x + 'px';
+        p.style.top = y + 'px';
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  });
+  await Promise.all(promises);
+}
+
+async function animateUpload(clientIdx) {
+  const positions = getClientPositions(simState.numClients);
+  const pos = positions[clientIdx];
+  const cx = 260, cy = 160;
+  const ring = document.getElementById('clientsRing');
+
+  return new Promise(resolve => {
+    const p = document.createElement('div');
+    p.className = 'data-packet';
+    p.style.cssText = `background:#10b981;box-shadow:0 0 8px #10b981;left:${pos.x}px;top:${pos.y}px;`;
+    ring.appendChild(p);
+    let t = 0;
+    const dur = 350;
+    const step = () => {
+      t += 16/dur;
+      if (t >= 1) { p.remove(); resolve(); return; }
+      const x = pos.x + (cx - pos.x) * t;
+      const y = pos.y + (cy - pos.y) * t;
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.opacity = String(1 - t*0.2);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+async function animateAggregation() {
+  const icon = document.getElementById('serverIcon');
+  let phase = 0;
+  for (let i = 0; i < 6; i++) {
+    icon.style.transform = `scale(${1 + Math.sin(i)*0.1})`;
+    await delay(simState.speed === 0 ? 0 : 80);
+  }
+  icon.style.transform = '';
+}
+
+// ============================================================
+//  CLIENT DETAILS
+// ============================================================
+
+function buildClientDetailsGrid() {
+  const grid = document.getElementById('clientDetailsGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${simState.numClients}, 1fr)`;
+
+  simState.clients.forEach((client, i) => {
+    const card = document.createElement('div');
+    card.className = 'client-card';
+    card.id = `detail-card-${i}`;
+    card.innerHTML = `
+      <div class="client-card-header">
+        <div class="client-dot" id="detail-dot-${i}" style="background:${COLORS.clients[i]}"></div>
+        <div class="client-card-title" style="color:${COLORS.clients[i]}">Client ${i}</div>
+      </div>
+      <div class="client-stats">
+        <div class="stat-row">
+          <span class="stat-row-label">Data Samples</span>
+          <span class="stat-row-val accent">${client.dataSize.toLocaleString()}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-row-label">Current Loss</span>
+          <span class="stat-row-val" id="detail-loss-${i}">${client.loss.toFixed(4)}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-row-label">Local Accuracy</span>
+          <span class="stat-row-val green" id="detail-acc-${i}">${(client.localAcc*100).toFixed(1)}%</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-row-label">Proto Alignment</span>
+          <span class="stat-row-val accent" id="detail-align-${i}">${(client.protoAlignment*100).toFixed(0)}%</span>
+        </div>
+        <div class="stat-row" style="margin-top:4px;">
+          <span class="stat-row-label">Class Distribution</span>
+        </div>
+        <div style="display:flex;gap:2px;margin-top:4px;" id="detail-dist-${i}"></div>
+        <div class="stat-row" style="margin-top:8px;">
+          <span class="stat-row-label">Loss Curve</span>
+        </div>
+        <canvas class="loss-sparkline" id="sparkline-${i}" height="40"></canvas>
+      </div>`;
+    grid.appendChild(card);
+
+    // Draw distribution
+    renderDistribution(i, client.distribution);
+  });
+}
+
+function renderDistribution(clientIdx, dist) {
+  const container = document.getElementById(`detail-dist-${clientIdx}`);
+  if (!container) return;
+  container.innerHTML = '';
+  dist.forEach((v, d) => {
+    const bar = document.createElement('div');
+    bar.style.cssText = `flex:1;background:${COLORS.clients[clientIdx]};opacity:${0.2+v*2.5};border-radius:2px;height:20px;`;
+    bar.title = `Digit ${d}: ${(v*100).toFixed(0)}%`;
+    container.appendChild(bar);
+  });
+}
+
+function updateClientCard(clientIdx) {
+  const c = simState.clients[clientIdx];
+  const lossEl = document.getElementById(`detail-loss-${clientIdx}`);
+  const accEl = document.getElementById(`detail-acc-${clientIdx}`);
+  const alignEl = document.getElementById(`detail-align-${clientIdx}`);
+
+  if (lossEl) lossEl.textContent = c.loss.toFixed(4);
+  if (accEl) accEl.textContent = `${(c.localAcc*100).toFixed(1)}%`;
+  if (alignEl) alignEl.textContent = `${(c.protoAlignment*100).toFixed(0)}%`;
+
+  drawSparkline(clientIdx, c.lossHistory);
+}
+
+function drawSparkline(clientIdx, data) {
+  const canvas = document.getElementById(`sparkline-${clientIdx}`);
+  if (!canvas || data.length < 2) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 200;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const w = canvas.width, h = canvas.height;
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = max - min || 1;
+
+  ctx.beginPath();
+  ctx.strokeStyle = COLORS.clients[clientIdx];
+  ctx.lineWidth = 1.5;
+  ctx.shadowColor = COLORS.clients[clientIdx];
+  ctx.shadowBlur = 4;
+
+  data.forEach((v,i) => {
+    const x = (i/(data.length-1))*w;
+    const y = h - ((v-min)/range)*(h-4) - 2;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Fill
+  ctx.lineTo(w, h); ctx.lineTo(0,h);
+  ctx.closePath();
+  ctx.fillStyle = COLORS.clientDark[clientIdx];
+  ctx.fill();
+}
+
+// ============================================================
+//  CHARTS
+// ============================================================
+
+function drawCharts() {
+  drawLineChart('accChart', simState.accHistory, {
+    label: 'Accuracy', color: '#00d4ff', yMin: 0, yMax: 1,
+    format: v => `${(v*100).toFixed(0)}%`
+  });
+  drawLineChart('lossChart', simState.lossHistory, {
+    label: 'Avg Loss', color: '#f59e0b', yMin: 0, yMax: 2.5,
+    format: v => v.toFixed(3)
+  });
+}
+
+function drawLineChart(canvasId, data, opts) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.offsetWidth || 300;
+  canvas.height = wrap.offsetHeight || 140;
+  const w = canvas.width, h = canvas.height;
+  const pad = { t:10, r:10, b:28, l:44 };
+
+  ctx.clearRect(0,0,w,h);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let i=0;i<=4;i++) {
+    const y = pad.t + (h-pad.t-pad.b)*(i/4);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+    const v = opts.yMax - (opts.yMax-opts.yMin)*(i/4);
+    ctx.fillStyle='rgba(100,116,139,0.8)'; ctx.font='9px JetBrains Mono';
+    ctx.fillText(opts.format(v), 2, y+3);
+  }
+
+  // Total rounds markers
+  const totalR = simState.totalRounds;
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  for (let r=1;r<=totalR;r++) {
+    const x = pad.l + (w-pad.l-pad.r)*(r/totalR);
+    ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,h-pad.b); ctx.stroke();
+  }
+
+  if (data.length < 2) {
+    ctx.fillStyle='rgba(100,116,139,0.4)'; ctx.font='11px JetBrains Mono';
+    ctx.fillText('No data yet', pad.l+10, h/2);
+    return;
+  }
+
+  // Line
+  const xScale = (i) => pad.l + (w-pad.l-pad.r)*(i/(totalR-1 || 1));
+  const yScale = (v) => pad.t + (h-pad.t-pad.b)*(1-(v-opts.yMin)/(opts.yMax-opts.yMin));
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0,pad.t,0,h-pad.b);
+  grad.addColorStop(0, opts.color+'44');
+  grad.addColorStop(1, opts.color+'00');
+
+  ctx.beginPath();
+  data.forEach((v,i) => {
+    const x = xScale(i), y = yScale(v);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  const lastX = xScale(data.length-1);
+  ctx.lineTo(lastX, h-pad.b); ctx.lineTo(xScale(0),h-pad.b);
+  ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.strokeStyle = opts.color; ctx.lineWidth = 2;
+  ctx.shadowColor = opts.color; ctx.shadowBlur = 6;
+  data.forEach((v,i) => {
+    const x = xScale(i), y = yScale(v);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke(); ctx.shadowBlur = 0;
+
+  // Dots
+  data.forEach((v,i) => {
+    ctx.beginPath();
+    ctx.arc(xScale(i), yScale(v), 3, 0, Math.PI*2);
+    ctx.fillStyle = opts.color; ctx.fill();
+  });
+
+  // X axis labels
+  ctx.fillStyle='rgba(100,116,139,0.7)'; ctx.font='9px JetBrains Mono';
+  [1, Math.floor(totalR/2), totalR].forEach(r => {
+    ctx.fillText(`R${r}`, xScale(r-1)-8, h-6);
+  });
+}
+
+// ============================================================
+//  LOG
+// ============================================================
+
+function log(msg, type, clientIdx) {
+  const panel = document.getElementById('logPanel');
+  const elapsed = startTs ? Math.floor((Date.now()-startTs)/1000) : 0;
+  const mm = String(Math.floor(elapsed/60)).padStart(2,'0');
+  const ss = String(elapsed%60).padStart(2,'0');
+
+  let tagClass = 'tag-server', tagText = 'SERVER';
+  if (type && type.startsWith('client')) {
+    const ci = parseInt(type.replace('client',''));
+    tagClass = `tag-client${ci % 3}`;
+    tagText = `CLIENT${ci}`;
+  } else if (type === 'agg') { tagClass = 'tag-agg'; tagText = 'AGGR'; }
+  else if (type === 'eval') { tagClass = 'tag-eval'; tagText = 'EVAL'; }
+
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <span class="log-time">${mm}:${ss}</span>
+    <span class="log-tag ${tagClass}">${tagText}</span>
+    <span class="log-msg">${msg}</span>`;
+  panel.appendChild(entry);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+// ============================================================
+//  PREDICTION TAB
+// ============================================================
+
+let drawing = false;
+let drawCtx = null;
+let lastX = 0, lastY = 0;
+
+function initDrawCanvas() {
+  const canvas = document.getElementById('digitCanvas');
+  if (!canvas) return;
+  drawCtx = canvas.getContext('2d');
+  drawCtx.fillStyle = '#000';
+  drawCtx.fillRect(0,0,canvas.width,canvas.height);
+  drawCtx.strokeStyle = '#fff';
+  drawCtx.lineWidth = 8;
+  drawCtx.lineCap = 'round';
+  drawCtx.lineJoin = 'round';
+
+  canvas.addEventListener('mousedown', e => {
+    drawing = true;
+    const r = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / r.width;
+    const scaleY = canvas.height / r.height;
+    lastX = (e.clientX-r.left)*scaleX;
+    lastY = (e.clientY-r.top)*scaleY;
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (!drawing) return;
+    const r = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / r.width;
+    const scaleY = canvas.height / r.height;
+    const x = (e.clientX-r.left)*scaleX;
+    const y = (e.clientY-r.top)*scaleY;
+    drawCtx.beginPath();
+    drawCtx.moveTo(lastX,lastY); drawCtx.lineTo(x,y);
+    drawCtx.stroke();
+    lastX=x; lastY=y;
+    runPrediction();
+  });
+  canvas.addEventListener('mouseup', () => { drawing = false; });
+  canvas.addEventListener('mouseleave', () => { drawing = false; });
+
+  // Touch
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault(); drawing = true;
+    const r = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / r.width;
+    const scaleY = canvas.height / r.height;
+    lastX = (e.touches[0].clientX-r.left)*scaleX;
+    lastY = (e.touches[0].clientY-r.top)*scaleY;
+  });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault(); if (!drawing) return;
+    const r = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / r.width;
+    const scaleY = canvas.height / r.height;
+    const x = (e.touches[0].clientX-r.left)*scaleX;
+    const y = (e.touches[0].clientY-r.top)*scaleY;
+    drawCtx.beginPath(); drawCtx.moveTo(lastX,lastY); drawCtx.lineTo(x,y);
+    drawCtx.stroke(); lastX=x; lastY=y;
+    runPrediction();
+  });
+  canvas.addEventListener('touchend', () => { drawing = false; });
+}
+
+function clearCanvas() {
+  const canvas = document.getElementById('digitCanvas');
+  if (!canvas || !drawCtx) return;
+  drawCtx.fillStyle = '#000';
+  drawCtx.fillRect(0,0,canvas.width,canvas.height);
+  // Reset predictions
+  for (let d=0;d<10;d++) {
+    const bar = document.getElementById(`prob-fill-${d}`);
+    if (bar) { bar.style.width='0%'; bar.className='prob-bar-fill'; }
+    const val = document.getElementById(`prob-val-${d}`);
+    if (val) val.textContent='';
+  }
+  document.getElementById('resultDigit').textContent = '?';
+  document.getElementById('resultConf').textContent = 'Draw a digit to predict';
+}
+
+function extractPixels() {
+  const canvas = document.getElementById('digitCanvas');
+  if (!canvas) return null;
+  const tmp = document.createElement('canvas');
+  tmp.width = 28; tmp.height = 28;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(canvas, 0, 0, 28, 28);
+  const data = tctx.getImageData(0,0,28,28).data;
+  const pixels = [];
+  for (let i=0;i<28*28;i++) pixels.push(data[i*4]/255);
+  return pixels;
+}
+
+function simulateInference(pixels) {
+  // Check if anything drawn
+  const sum = pixels.reduce((a,b)=>a+b,0);
+  if (sum < 5) return null;
+
+  // Compute very rough features to bias predictions
+  // Center of mass
+  let cx=0,cy=0,total=0;
+  for (let y=0;y<28;y++) for (let x=0;x<28;x++) {
+    const v = pixels[y*28+x];
+    cx+=x*v; cy+=y*v; total+=v;
+  }
+  if (total>0) { cx/=total; cy/=total; }
+  const cxN = cx/27, cyN = cy/27; // 0-1
+
+  // Density in quadrants
+  const q = [0,0,0,0];
+  for (let y=0;y<28;y++) for (let x=0;x<28;x++) {
+    const v = pixels[y*28+x];
+    const qi = (x<14?0:1) + (y<14?0:2);
+    q[qi] += v;
+  }
+  const qN = q.map(v => v/total);
+
+  // Aspect ratio of bounding box
+  let minX=28,maxX=0,minY=28,maxY=0;
+  for (let y=0;y<28;y++) for (let x=0;x<28;x++) {
+    if (pixels[y*28+x]>0.2) { minX=Math.min(minX,x); maxX=Math.max(maxX,x); minY=Math.min(minY,y); maxY=Math.max(maxY,y); }
+  }
+  const aspect = maxX>minX ? (maxY-minY)/(maxX-minX) : 1;
+  const density = total/(28*28);
+
+  // Create pseudo-scores biased by geometric features
+  const scores = new Array(10).fill(0);
+  // 0: round, wide
+  scores[0] = (1-Math.abs(aspect-1.0))*0.6 + qN[0]*0.2 + qN[1]*0.2;
+  // 1: tall, thin, centered
+  scores[1] = Math.min(1, aspect/2)*0.5 + (1-Math.abs(cxN-0.5))*0.3;
+  // 2: medium, top-heavy
+  scores[2] = qN[1]*0.4 + qN[2]*0.3 + (1-aspect)*0.3;
+  // 3: right-heavy
+  scores[3] = qN[1]*0.4 + qN[3]*0.4;
+  // 4: wide, high density
+  scores[4] = density*0.4 + (1-Math.abs(aspect-0.8))*0.4;
+  // 5: left-heavy top
+  scores[5] = qN[0]*0.5 + qN[3]*0.3;
+  // 6: round bottom
+  scores[6] = qN[2]*0.4 + qN[3]*0.3 + (1-Math.abs(aspect-1.2))*0.3;
+  // 7: top-wide
+  scores[7] = qN[0]*0.3 + qN[1]*0.4 + (1-cyN)*0.3;
+  // 8: tall, dense
+  scores[8] = density*0.5 + (1-Math.abs(aspect-1.5))*0.3 + 0.2;
+  // 9: round top, tail bottom
+  scores[9] = qN[0]*0.3 + qN[1]*0.3 + cyN*0.4;
+
+  // Add noise for realism
+  for (let d=0;d<10;d++) scores[d] = Math.max(0, scores[d] + (Math.random()-0.5)*0.15);
+
+  // Softmax
+  const maxS = Math.max(...scores);
+  const exps = scores.map(s => Math.exp((s-maxS)*5));
+  const sumE = exps.reduce((a,b)=>a+b);
+  return exps.map(e => e/sumE);
+}
+
+function runPrediction() {
+  const pixels = extractPixels();
+  if (!pixels) return;
+  const probs = simulateInference(pixels);
+  if (!probs) return;
+
+  const maxP = Math.max(...probs);
+  const pred = probs.indexOf(maxP);
+
+  probs.forEach((p,d) => {
+    const bar = document.getElementById(`prob-fill-${d}`);
+    const val = document.getElementById(`prob-val-${d}`);
+    if (bar) {
+      bar.style.width = `${(p*100).toFixed(0)}%`;
+      bar.className = `prob-bar-fill${d===pred?' top-pred':''}`;
+    }
+    if (val) val.textContent = `${(p*100).toFixed(0)}%`;
+  });
+
+  document.getElementById('resultDigit').textContent = pred;
+  document.getElementById('resultConf').textContent = `${(maxP*100).toFixed(1)}% confidence`;
+}
+
+function buildProbBars() {
+  const container = document.getElementById('probBars');
+  container.innerHTML = '';
+  for (let d=0;d<10;d++) {
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML = `
+      <span class="prob-label">${d}</span>
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-fill" id="prob-fill-${d}" style="width:0%"></div>
+      </div>
+      <span class="prob-value" id="prob-val-${d}"></span>`;
+    container.appendChild(row);
+  }
+}
+
+function refreshSamples() {
+  const grid = document.getElementById('sampleGrid');
+  grid.innerHTML = '';
+
+  const digits = Array.from({length:10}, (_,i) => i);
+  digits.forEach(d => {
+    const cell = document.createElement('div');
+    cell.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;';
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 40; canvas.height = 40;
+    canvas.style.cssText = `border:1px solid var(--border);border-radius:4px;background:#000;`;
+
+    // Draw a rough digit shape
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,40,40);
+    drawDigitSketch(ctx, d, 40, 40);
+
+    // Simulate prediction with slight noise
+    const correct = Math.random() < (0.85 + simState.accHistory.length * 0.003);
+    const predicted = correct ? d : (d + 1 + Math.floor(Math.random()*3)) % 10;
+
+    const label = document.createElement('div');
+    label.style.cssText = `font-size:10px;color:${correct?'var(--accent3)':'var(--danger)'};font-weight:700;`;
+    label.textContent = `${d}→${predicted}`;
+
+    cell.appendChild(canvas);
+    cell.appendChild(label);
+    grid.appendChild(cell);
+  });
+}
+
+function drawDigitSketch(ctx, digit, w, h) {
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const cx=w/2, cy=h/2, r=h*0.35, hh=h*0.4, hw=w*0.25;
+
+  const shapes = {
+    0: () => { ctx.beginPath(); ctx.ellipse(cx,cy,hw,hh,0,0,Math.PI*2); ctx.stroke(); },
+    1: () => { ctx.beginPath(); ctx.moveTo(cx,cy-hh); ctx.lineTo(cx,cy+hh); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx-hw*0.7,cy-hh+5); ctx.lineTo(cx,cy-hh); ctx.stroke(); },
+    2: () => { ctx.beginPath(); ctx.arc(cx,cy-hh*0.3,hw,Math.PI,0); ctx.lineTo(cx-hw, cy+hh); ctx.lineTo(cx+hw,cy+hh); ctx.stroke(); },
+    3: () => { ctx.beginPath(); ctx.arc(cx+2,cy-hh*0.5,hw*0.9,-Math.PI*0.9,Math.PI*0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(cx+2,cy+hh*0.5,hw*0.9,-Math.PI*0.9,Math.PI*0.9); ctx.stroke(); },
+    4: () => { ctx.beginPath(); ctx.moveTo(cx-hw,cy-hh); ctx.lineTo(cx-hw,cy); ctx.lineTo(cx+hw,cy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx+hw,cy-hh); ctx.lineTo(cx+hw,cy+hh); ctx.stroke(); },
+    5: () => { ctx.beginPath(); ctx.moveTo(cx+hw,cy-hh); ctx.lineTo(cx-hw,cy-hh); ctx.lineTo(cx-hw,cy); ctx.arc(cx,cy+hh*0.3,hw,Math.PI,Math.PI*2); ctx.stroke(); },
+    6: () => { ctx.beginPath(); ctx.arc(cx,cy+hh*0.3,hw,0,Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx-hw,cy+hh*0.3); ctx.lineTo(cx+hw*0.3,cy-hh); ctx.stroke(); },
+    7: () => { ctx.beginPath(); ctx.moveTo(cx-hw,cy-hh); ctx.lineTo(cx+hw,cy-hh); ctx.lineTo(cx-hw*0.2,cy+hh); ctx.stroke(); },
+    8: () => { ctx.beginPath(); ctx.ellipse(cx,cy-hh*0.45,hw*0.85,hh*0.45,0,0,Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.ellipse(cx,cy+hh*0.45,hw,hh*0.45,0,0,Math.PI*2); ctx.stroke(); },
+    9: () => { ctx.beginPath(); ctx.ellipse(cx,cy-hh*0.4,hw,hh*0.45,0,0,Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx+hw,cy-hh*0.4); ctx.lineTo(cx+hw*0.4,cy+hh); ctx.stroke(); }
+  };
+  if (shapes[digit]) shapes[digit]();
+}
+
+function updatePredictClientSelect() {
+  const sel = document.getElementById('predictClient');
+  sel.innerHTML = '<option value="global">Global Model</option>';
+  simState.clients.forEach((c,i) => {
+    const opt = document.createElement('option');
+    opt.value = `client${i}`;
+    opt.textContent = `Client ${i}`;
+    sel.appendChild(opt);
+  });
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = `status-dot ${state === 'running' ? 'running' : 'idle'}`;
+  txt.textContent = text;
+}
+
+function setProgress(pct) {
+  document.getElementById('roundProgress').style.width = pct + '%';
+}
+
+function updateMetric(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+
+window.addEventListener('load', () => {
+  initDrawCanvas();
+  buildProbBars();
+  drawCharts();
+  refreshSamples();
+
+  // Resize handler for charts
+  window.addEventListener('resize', () => {
+    drawCharts();
+    if (simState.clients.length > 0) {
+      simState.clients.forEach((c,i) => drawSparkline(i, c.lossHistory));
+    }
+  });
+});
+</script>
+</body>
+</html>
