@@ -74,6 +74,8 @@ TRANSFORM = transforms.Compose([
     transforms.Normalize((0.1307,), (0.3081,))
 ])
 
+
+
 def load_mnist_client(client_id, n_clients=3):
     """Return the DataLoader for a specific client's split."""
     dataset = datasets.MNIST(root="./data", train=True, download=True, transform=TRANSFORM)
